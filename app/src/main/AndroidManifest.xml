@@ -3,7 +3,7 @@
     <!-- Privacy-first: no INTERNET permission. Only vibration for haptics. -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <application android:label="Bornix" android:icon="@drawable/ic_launcher" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="true">
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

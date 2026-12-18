@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -37,6 +38,21 @@ public class MainActivity extends Activity {
             if (imm != null) imm.showInputMethodPicker();
         });
         col.addView(choose);
+
+        col.addView(text("\n3. এখানে চাপ দিয়ে টাইপ করে পরীক্ষা করো (Test here)", 16, dark));
+        EditText test = new EditText(this);
+        test.setHint("এখানে লেখো… ami → আমি");
+        test.setTextSize(18);
+        test.setTextColor(dark ? 0xFFEAE6E1 : 0xFF17191F);
+        test.setHintTextColor(dark ? 0xFF9A958C : 0xFF6B6659);
+        test.setMinLines(2);
+        test.setGravity(android.view.Gravity.TOP);
+        int tp = Math.round(12 * getResources().getDisplayMetrics().density);
+        test.setPadding(tp, tp, tp, tp);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+        tlp.setMargins(0, 6, 0, 6);
+        test.setLayoutParams(tlp);
+        col.addView(test);
 
         col.addView(text("\nসেটিংস", 20, dark));
         col.addView(toggle("ডার্ক থিম", "dark", true, dark));
@@ -74,7 +90,7 @@ public class MainActivity extends Activity {
         });
         col.addView(seek);
 
-        col.addView(text("\nব্যবহার:\n• বাংলা বাটন = ইংরেজি ↔ বাংলা\n• ফনেটিক: ami → আমি, kemon acho → কেমন আছো\n• প্রভাত লেআউটও আছে, Shift = যুক্তাক্ষর/বড় হরফ\n• 📋 ক্লিপবোর্ড (লং-প্রেস = পিন), 😊 ইমোজি\n• Shift লং-প্রেস = Caps Lock\n\nBornix v1.0.0 · Original code · Offline only", 15, dark));
+        col.addView(text("\nব্যবহার:\n• বাংলা বাটন = ইংরেজি ↔ বাংলা\n• ফনেটিক: ami → আমি, kemon acho → কেমন আছো\n• প্রভাত লেআউটও আছে, Shift = যুক্তাক্ষর/বড় হরফ\n• 📋 ক্লিপবোর্ড (লং-প্রেস = পিন), 😊 ইমোজি\n• Shift লং-প্রেস = Caps Lock\n\nBornix v1.0.1 · Original code · Offline only", 15, dark));
         setContentView(sv);
     }
 

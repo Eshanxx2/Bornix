@@ -10,9 +10,11 @@ import android.graphics.drawable.GradientDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.Button;
@@ -40,20 +42,91 @@ public class BornixIME extends InputMethodService {
     private int fnBg() { return Prefs.dark(this) ? 0xFF191C22 : 0xFFE3DED2; }
     private int fg() { return Prefs.dark(this) ? 0xFFEAE6E1 : 0xFF17191F; }
 
-    @Override public View onCreateInputView() { root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); rebuild(); return root; }
-    @Override public void onStartInputView(EditorInfo info, boolean restarting) { super.onStartInputView(info, restarting); if (root != null) rebuild(); }
+    /** Themed context for building views inside the IME window (some OEMs, e.g. Samsung
+     *  One UI, can fail to inflate/show an unthemed service-context view tree). */
+    private Context ctx() { return new ContextThemeWrapper(this, android.R.style.Theme_Material_NoActionBar); }
+
+    // Always show the keyboard view when an editor asks for input, and never go
+    // fullscreen/extracted — on some devices the default evaluation can leave the
+    // IME selected but with no visible input view.
+    @Override public boolean onEvaluateInputViewShown() { return true; }
+    @Override public boolean onEvaluateFullscreenMode() { return false; }
+
+    @Override public View onCreateInputView() {
+        root = new LinearLayout(ctx());
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.setVisibility(View.VISIBLE);
+        rebuild();
+        return root;
+    }
+
+    @Override public void onStartInputView(EditorInfo info, boolean restarting) {
+        super.onStartInputView(info, restarting);
+        if (root == null) setInputView(onCreateInputView());
+        else rebuild();
+        if (root != null) root.setVisibility(View.VISIBLE);
+    }
     @Override public void onFinishInputView(boolean finishingInput) { commitComposing(); super.onFinishInputView(finishingInput); }
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     private void rebuild() {
         if (root == null) return;
+        try {
+            rebuildInner();
+        } catch (Throwable t) {
+            // Never leave the user with a selected-but-invisible keyboard:
+            // fall back to a minimal, dependency-free keyboard view.
+            try { buildFallback(); } catch (Throwable ignored) {}
+        }
+    }
+
+    private void buildFallback() {
+        root.removeAllViews();
+        root.setBackgroundColor(0xFF111318);
+        root.setPadding(dp(4), dp(4), dp(4), dp(6));
+        String[] rows = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+        for (String rowText : rows) {
+            LinearLayout r = new LinearLayout(ctx());
+            r.setOrientation(LinearLayout.HORIZONTAL);
+            r.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(52)));
+            for (char ch : rowText.toCharArray()) {
+                final String out = String.valueOf(ch);
+                Button b = new Button(ctx());
+                b.setText(out); b.setAllCaps(false); b.setTextSize(17);
+                b.setTextColor(0xFFEAE6E1); b.setBackgroundColor(0xFF23262E);
+                b.setLayoutParams(new LinearLayout.LayoutParams(0, -1, 1f));
+                b.setOnClickListener(v -> commit(out));
+                r.addView(b);
+            }
+            root.addView(r);
+        }
+        LinearLayout bottom = new LinearLayout(ctx());
+        bottom.setOrientation(LinearLayout.HORIZONTAL);
+        bottom.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(52)));
+        Button space = new Button(ctx());
+        space.setText("Bornix"); space.setAllCaps(false);
+        space.setTextColor(0xFFEAE6E1); space.setBackgroundColor(0xFF23262E);
+        space.setLayoutParams(new LinearLayout.LayoutParams(0, -1, 4f));
+        space.setOnClickListener(v -> commit(" "));
+        bottom.addView(space);
+        Button del = new Button(ctx());
+        del.setText("⌫"); del.setTextColor(0xFFEAE6E1); del.setBackgroundColor(0xFF191C22);
+        del.setLayoutParams(new LinearLayout.LayoutParams(0, -1, 1.5f));
+        del.setOnClickListener(v -> backspace());
+        bottom.addView(del);
+        root.addView(bottom);
+    }
+
+    private void rebuildInner() {
         root.removeAllViews();
         root.setBackgroundColor(bg());
         root.setPadding(dp(4), dp(4), dp(4), dp(6));
         root.addView(toolbar());
         if (composing.length() > 0) {
-            TextView t = new TextView(this);
+            TextView t = new TextView(ctx());
             t.setText(Phonetic.convert(composing.toString()) + "  ·  " + composing);
             t.setTextColor(Prefs.accent(this)); t.setTextSize(16); t.setPadding(dp(10), dp(2), dp(10), dp(2));
             root.addView(t);
@@ -69,13 +142,13 @@ public class BornixIME extends InputMethodService {
     }
 
     private LinearLayout row() {
-        LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout r = new LinearLayout(ctx()); r.setOrientation(LinearLayout.HORIZONTAL);
         r.setLayoutParams(new LinearLayout.LayoutParams(-1, Math.round(dp(52) * Prefs.heightScale(this))));
         return r;
     }
 
     private Button key(String label, float weight, boolean fn, View.OnClickListener click) {
-        Button b = new Button(this);
+        Button b = new Button(ctx());
         b.setText(label); b.setAllCaps(false); b.setTextSize(label.length() > 2 ? 13 : 17);
         b.setTextColor(fn ? Prefs.accent(this) : fg());
         b.setTypeface(Typeface.DEFAULT);
@@ -92,7 +165,7 @@ public class BornixIME extends InputMethodService {
         if (!Prefs.popup(this) || label.length() != 1) return;
         try {
             if (popupWin != null) popupWin.dismiss();
-            TextView t = new TextView(this); t.setText(label); t.setTextSize(26); t.setTextColor(fg());
+            TextView t = new TextView(ctx()); t.setText(label); t.setTextSize(26); t.setTextColor(fg());
             t.setGravity(Gravity.CENTER); t.setPadding(dp(14), dp(6), dp(14), dp(6));
             GradientDrawable d = new GradientDrawable(); d.setColor(keyBg()); d.setCornerRadius(dp(10));
             d.setStroke(dp(1), Prefs.accent(this)); t.setBackground(d);
@@ -203,15 +276,15 @@ public class BornixIME extends InputMethodService {
         String history = Prefs.get(this).getString("clipHistory", "");
         if (!history.isEmpty()) for (String h : history.split("\u0001")) if (!h.isEmpty() && !items.contains(h)) items.add(h);
         if (items.isEmpty()) {
-            TextView t = new TextView(this); t.setText("ক্লিপবোর্ড খালি — কিছু কপি করলে এখানে দেখাবে");
+            TextView t = new TextView(ctx()); t.setText("ক্লিপবোর্ড খালি — কিছু কপি করলে এখানে দেখাবে");
             t.setTextColor(fg()); t.setPadding(dp(12), dp(16), dp(12), dp(16)); root.addView(t); return;
         }
-        ScrollView sv = new ScrollView(this);
+        ScrollView sv = new ScrollView(ctx());
         sv.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(180)));
-        LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout col = new LinearLayout(ctx()); col.setOrientation(LinearLayout.VERTICAL);
         for (String item : items) {
             String clean = item.startsWith("📌 ") ? item.substring(3) : item;
-            Button b = new Button(this); b.setText(item); b.setAllCaps(false); b.setTextColor(fg());
+            Button b = new Button(ctx()); b.setText(item); b.setAllCaps(false); b.setTextColor(fg());
             b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL); b.setBackgroundColor(keyBg());
             b.setOnClickListener(v -> { haptic(); commit(clean); mode = lastTextMode; rebuild(); });
             b.setOnLongClickListener(v -> {
@@ -221,7 +294,7 @@ public class BornixIME extends InputMethodService {
             col.addView(b);
         }
         sv.addView(col); root.addView(sv);
-        TextView hint = new TextView(this); hint.setText("লং-প্রেস = পিন"); hint.setTextColor(fg()); hint.setPadding(dp(12),0,0,0);
+        TextView hint = new TextView(ctx()); hint.setText("লং-প্রেস = পিন"); hint.setTextColor(fg()); hint.setPadding(dp(12),0,0,0);
         root.addView(hint);
     }
 
