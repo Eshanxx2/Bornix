@@ -3,6 +3,7 @@ package com.eshan.bornix;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -30,9 +31,14 @@ import java.util.List;
 public class MainActivity extends Activity {
     private static final int REQ_EXPORT_CLIP = 4101;
     private static final int REQ_IMPORT_CLIP = 4102;
+    private final int[] accentValues = {0xFFE2B438, 0xFFC23636, 0xFF2A6FDB, 0xFF00A86B, 0xFF9B5DE5};
+    private final String[] accentNames = {"হলুদ", "লাল", "নীল", "সবুজ", "বেগুনি"};
+    private final Button[] accentButtons = new Button[accentValues.length];
+    private boolean darkTheme = true;
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         boolean dark = Prefs.dark(this);
+        darkTheme = dark;
         ScrollView sv = new ScrollView(this);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -101,17 +107,33 @@ public class MainActivity extends Activity {
         });
         col.addView(modeBtn);
 
-        col.addView(text("\nঅ্যাকসেন্ট রং", 16, dark));
-        LinearLayout colors = new LinearLayout(this);
-        int[] accents = {0xFFE2B438, 0xFFC23636, 0xFF2A6FDB, 0xFF00A86B, 0xFF9B5DE5};
-        String[] names = {"হলুদ","লাল","নীল","সবুজ","বেগুনি"};
-        for (int i = 0; i < accents.length; i++) {
-            final int c = accents[i];
-            Button cb = btn(names[i]); cb.setTextColor(c);
-            cb.setOnClickListener(v -> Prefs.get(this).edit().putInt("accent", c).apply());
-            colors.addView(cb);
+        col.addView(text("\nঅ্যাকসেন্ট রং (কিবোর্ডে দেখা যাবে)", 16, dark));
+        // Two rows of colored swatches (3 + 2), each sharing the row width
+        // equally so nothing overflows off-screen.
+        for (int rowStart = 0; rowStart < accentValues.length; rowStart += 3) {
+            LinearLayout colors = new LinearLayout(this);
+            colors.setOrientation(LinearLayout.HORIZONTAL);
+            for (int i = rowStart; i < Math.min(rowStart + 3, accentValues.length); i++) {
+                final int idx = i;
+                Button cb = new Button(this);
+                cb.setAllCaps(false);
+                cb.setTextSize(16);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+                int m = Math.round(4 * getResources().getDisplayMetrics().density);
+                lp.setMargins(m, m, m, m);
+                cb.setLayoutParams(lp);
+                cb.setOnClickListener(v -> {
+                    Prefs.get(this).edit().putInt("accent", accentValues[idx]).apply();
+                    refreshAccentPicker();
+                    Toast.makeText(this, "Accent রং বদলে গেছে: " + accentNames[idx]
+                            + " — কিবোর্ড খুললেই দেখা যাবে", Toast.LENGTH_SHORT).show();
+                });
+                accentButtons[i] = cb;
+                colors.addView(cb);
+            }
+            col.addView(colors);
         }
-        col.addView(colors);
+        refreshAccentPicker();
 
         col.addView(text("\nকিবোর্ডের উচ্চতা", 16, dark));
         SeekBar seek = new SeekBar(this);
@@ -125,7 +147,7 @@ public class MainActivity extends Activity {
         });
         col.addView(seek);
 
-        col.addView(text("\nব্যবহার:\n• বাংলা বাটন = ইংরেজি ↔ বাংলা\n• ফনেটিক: ami → আমি, kemon acho → কেমন আছো\n• প্রভাত লেআউটও আছে, Shift = যুক্তাক্ষর/বড় হরফ\n• 📋 ক্লিপবোর্ড (লং-প্রেস = পিন), 😊 ইমোজি\n• Shift লং-প্রেস = Caps Lock\n\nBornix v1.0.1 · Original code · Offline only", 15, dark));
+        col.addView(text("\nব্যবহার:\n• বাংলা বাটন = ইংরেজি ↔ বাংলা\n• ফনেটিক: ami → আমি, kemon acho → কেমন আছো\n• প্রভাত লেআউটও আছে, Shift = যুক্তাক্ষর/বড় হরফ\n• 📋 ক্লিপবোর্ড (লং-প্রেস = পিন), 😊 ইমোজি\n• Shift লং-প্রেস = Caps Lock\n\nBornix v1.0.2 · Original code · Offline only", 15, dark));
         setContentView(sv);
     }
 
@@ -195,6 +217,29 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "ব্যাকআপ ফিরিয়ে আনা হয়েছে ✅ (" + items.size() + "টি লেখা)", Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             Toast.makeText(this, "ব্যাকআপ পড়া যায়নি: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Paint each accent swatch with its own color; mark the saved one. */
+    private void refreshAccentPicker() {
+        int selected = Prefs.accent(this);
+        float density = getResources().getDisplayMetrics().density;
+        for (int i = 0; i < accentValues.length; i++) {
+            Button cb = accentButtons[i];
+            if (cb == null) continue;
+            boolean isSelected = accentValues[i] == selected;
+            GradientDrawable bg = new GradientDrawable();
+            bg.setShape(GradientDrawable.RECTANGLE);
+            bg.setCornerRadius(14 * density);
+            bg.setColor(accentValues[i]);
+            if (isSelected) {
+                // Thick ring around the current choice.
+                bg.setStroke(Math.round(3 * density), darkTheme ? 0xFFFFFFFF : 0xFF17191F);
+            }
+            cb.setBackground(bg);
+            // Yellow is bright, so it needs dark text; the rest take white.
+            cb.setTextColor(accentValues[i] == 0xFFE2B438 ? 0xFF17191F : Color.WHITE);
+            cb.setText((isSelected ? "✓ " : "") + accentNames[i]);
         }
     }
 
