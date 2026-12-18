@@ -2,14 +2,15 @@
 
 **Bornix** is an original, privacy-first, fully offline Android keyboard for Bangla + English typing, built for Eshan.
 
-## Features (v1.0.0)
+## Features (v1.0.1)
 - 🇬🇧 English QWERTY with Shift / Caps Lock (long-press Shift)
 - 🇧🇩 Bangla **phonetic** typing (Avro-style): `ami` → আমি, `kemon acho` → কেমন আছো, with composing preview
 - 🇧🇩 Bangla **Probhat** fixed layout (Shift for ধ, ঠ, ফ, ঊ, ঈ …)
 - One-tap language toggle (বাংলা ↔ EN)
 - Numbers & symbols pages (?123)
 - 📋 Clipboard panel with history + pin (long-press to pin)
-- 😊 Emoji page
+- 😊 Emoji page — 184 glossy emojis (Noto Color Emoji artwork), scrollable, 8 per row
+- 💾 Clipboard backup export/import (JSON file outside app storage, survives uninstall)
 - Haptic feedback toggle, key popup preview
 - Dark / light theme, accent colors, adjustable keyboard height
 - Settings screen with enable/choose-keyboard steps
@@ -32,5 +33,15 @@ GitHub Actions (`.github/workflows/build-apk.yml`) builds `Bornix.apk` on every 
 2. Open Bornix → **Enable** → turn on Bornix Keyboard
 3. **Choose keyboard** → select Bornix
 
+## Clipboard backup
+In the Bornix app: **ক্লিপবোর্ড ব্যাকআপ সেভ করো (Export)** saves pinned + clipboard history to a
+`bornix-clipboard-backup.json` file you choose (e.g. Downloads). After reinstalling Bornix,
+**ব্যাকআপ থেকে ফিরিয়ে আনো (Import)** restores it. The file lives outside app storage, so it
+survives uninstalling Bornix.
+
 ## License / originality
-All code in this repository is original work written for Bornix. It was inspired only by the general feature idea of a Bangla+English privacy keyboard; no third-party keyboard code, assets, name, or branding were copied.
+All code in this repository is original work written for Bornix. It was inspired only by the general feature idea of a Bangla+English privacy keyboard; no third-party keyboard code, name, or branding were copied.
+
+Emoji artwork: **Noto Color Emoji** by Google, licensed under the SIL Open Font License 1.1
+(https://scripts.sil.org/OFL). Rendered PNGs are packed in `app/emoji-assets.zip.b64` and
+unpacked into assets at build time. No Apple emoji artwork is used.

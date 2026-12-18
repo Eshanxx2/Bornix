@@ -3,6 +3,7 @@ package com.eshan.bornix;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.inputmethod.InputMethodManager;
@@ -13,8 +14,22 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends Activity {
+    private static final int REQ_EXPORT_CLIP = 4101;
+    private static final int REQ_IMPORT_CLIP = 4102;
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         boolean dark = Prefs.dark(this);
@@ -54,6 +69,26 @@ public class MainActivity extends Activity {
         test.setLayoutParams(tlp);
         col.addView(test);
 
+        col.addView(text("\nক্লিপবোর্ড ব্যাকআপ", 20, dark));
+        col.addView(text("পিন করা লেখা আর ক্লিপবোর্ড ইতিহাস ফাইলে সেভ করে রাখো। Bornix মুছে ফেললেও ওই ফাইল থেকে আবার ফিরিয়ে আনা যাবে।", 15, dark));
+        Button exportBtn = btn("ক্লিপবোর্ড ব্যাকআপ সেভ করো (Export)");
+        exportBtn.setOnClickListener(v -> {
+            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("application/json");
+            i.putExtra(Intent.EXTRA_TITLE, "bornix-clipboard-backup.json");
+            startActivityForResult(i, REQ_EXPORT_CLIP);
+        });
+        col.addView(exportBtn);
+        Button importBtn = btn("ব্যাকআপ থেকে ফিরিয়ে আনো (Import)");
+        importBtn.setOnClickListener(v -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            startActivityForResult(i, REQ_IMPORT_CLIP);
+        });
+        col.addView(importBtn);
+
         col.addView(text("\nসেটিংস", 20, dark));
         col.addView(toggle("ডার্ক থিম", "dark", true, dark));
         col.addView(toggle("হ্যাপটিক ভাইব্রেশন", "haptics", true, dark));
@@ -92,6 +127,75 @@ public class MainActivity extends Activity {
 
         col.addView(text("\nব্যবহার:\n• বাংলা বাটন = ইংরেজি ↔ বাংলা\n• ফনেটিক: ami → আমি, kemon acho → কেমন আছো\n• প্রভাত লেআউটও আছে, Shift = যুক্তাক্ষর/বড় হরফ\n• 📋 ক্লিপবোর্ড (লং-প্রেস = পিন), 😊 ইমোজি\n• Shift লং-প্রেস = Caps Lock\n\nBornix v1.0.1 · Original code · Offline only", 15, dark));
         setContentView(sv);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (requestCode == REQ_EXPORT_CLIP) exportClipboard(uri);
+        else if (requestCode == REQ_IMPORT_CLIP) importClipboard(uri);
+    }
+
+    private void exportClipboard(Uri uri) {
+        try {
+            JSONObject root = new JSONObject();
+            root.put("app", "Bornix");
+            root.put("type", "clipboard-backup");
+            root.put("version", 1);
+            root.put("pinned", Prefs.get(this).getString("pinnedClip", ""));
+            JSONArray history = new JSONArray();
+            String h = Prefs.get(this).getString("clipHistory", "");
+            if (!h.isEmpty()) for (String item : h.split("\u0001")) if (!item.isEmpty()) history.put(item);
+            root.put("history", history);
+            try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                if (out == null) throw new IllegalStateException("no output stream");
+                out.write(root.toString(2).getBytes(StandardCharsets.UTF_8));
+            }
+            Toast.makeText(this, "ব্যাকআপ সেভ হয়েছে ✅ (" + history.length() + "টি লেখা)", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "ব্যাকআপ সেভ হয়নি: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void importClipboard(Uri uri) {
+        try {
+            StringBuilder sb = new StringBuilder();
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) sb.append(line).append('\n');
+            }
+            JSONObject root = new JSONObject(sb.toString());
+            String pinned = root.optString("pinned", "");
+            JSONArray history = root.optJSONArray("history");
+            List<String> items = new ArrayList<>();
+            if (history != null) {
+                for (int i = 0; i < history.length() && items.size() < 50; i++) {
+                    String item = history.optString(i, "");
+                    if (!item.isEmpty() && !items.contains(item)) items.add(item);
+                }
+            }
+            // Merge with anything already on this install, newest (imported) first.
+            String existing = Prefs.get(this).getString("clipHistory", "");
+            if (!existing.isEmpty()) {
+                for (String item : existing.split("\u0001")) {
+                    if (!item.isEmpty() && !items.contains(item) && items.size() < 50) items.add(item);
+                }
+            }
+            StringBuilder joined = new StringBuilder();
+            for (String item : items) {
+                if (joined.length() > 0) joined.append('\u0001');
+                joined.append(item);
+            }
+            android.content.SharedPreferences.Editor ed = Prefs.get(this).edit();
+            ed.putString("clipHistory", joined.toString());
+            if (!pinned.isEmpty()) ed.putString("pinnedClip", pinned);
+            ed.apply();
+            Toast.makeText(this, "ব্যাকআপ ফিরিয়ে আনা হয়েছে ✅ (" + items.size() + "টি লেখা)", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "ব্যাকআপ পড়া যায়নি: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     private TextView text(String s, int size, boolean dark) {

@@ -12,3 +12,27 @@ android {
     buildTypes { release { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
+
+// Emoji artwork (Noto Color Emoji, OFL) is stored in the repo as a base64 zip
+// (app/emoji-assets.zip.b64) so it can be pushed as text; unpack it into
+// src/main/assets/emoji before every build so the PNGs are bundled in the APK.
+tasks.register('unpackEmojiAssets') {
+    def b64File = file('emoji-assets.zip.b64')
+    def outDir = file('src/main/assets/emoji')
+    inputs.file(b64File)
+    outputs.dir(outDir)
+    doLast {
+        outDir.mkdirs()
+        byte[] zipBytes = java.util.Base64.getMimeDecoder().decode(b64File.getText('UTF-8'))
+        def zip = new java.util.zip.ZipInputStream(new ByteArrayInputStream(zipBytes))
+        def entry
+        while ((entry = zip.nextEntry) != null) {
+            def target = new File(outDir, entry.name)
+            target.parentFile.mkdirs()
+            target.withOutputStream { out -> out << zip }
+            zip.closeEntry()
+        }
+        zip.close()
+    }
+}
+tasks.named('preBuild').configure { dependsOn('unpackEmojiAssets') }

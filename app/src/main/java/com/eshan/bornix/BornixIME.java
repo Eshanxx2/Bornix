@@ -250,18 +250,73 @@ public class BornixIME extends InputMethodService {
         root.addView(extra);
     }
 
-    private void addEmoji() {
-        String[] emojis = {"😀","😂","🥰","😍","😎","🤔","😴","😭","🔥","❤️","👍","👏","🙏","🎉","⭐","🌙","☀️","🍔","⚽","🎮","📱","💻","🇧🇩","🕌","🌸","🐱","🚀","💡","✅","❌"};
-        for (int i = 0; i < emojis.length; i += 8) {
-            LinearLayout r = row();
-            for (int j = i; j < Math.min(i + 8, emojis.length); j++) {
-                String e = emojis[j];
-                r.addView(key(e, 1f, false, v -> commit(e)));
-            }
-            root.addView(r);
+    private final java.util.Map<Integer, android.graphics.Bitmap> emojiCache = new java.util.HashMap<>();
+
+    private android.graphics.Bitmap emojiBitmap(int index) {
+        android.graphics.Bitmap cached = emojiCache.get(index);
+        if (cached != null) return cached;
+        try (java.io.InputStream in = getAssets().open(String.format(java.util.Locale.US, "emoji/e%03d.png", index))) {
+            android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeStream(in);
+            if (bmp != null) emojiCache.put(index, bmp);
+            return bmp;
+        } catch (Exception e) {
+            return null;
         }
     }
 
+    private void addEmoji() {
+        // 184 emojis, 8 per row, glossy Noto Color Emoji artwork (OFL)
+        // bundled as PNG assets; tapping still commits the Unicode emoji text.
+        String[] emojis = {
+            "😀","😁","😂","🤣","😊","😍","🥰","😘","😎","🤩","🥳","😴","🤔","🙄","😏","😌",
+            "😔","😷","🥵","🥶","😱","😢","😭","😡","🤬","💀","👻","🤖","🎃","❤️","🧡","💛",
+            "💚","💙","💜","🖤","🤍","💔","💕","💖","💘","✨","⭐","🌟","🔥","⚡","💥","🌈",
+            "☀️","🌙","⛅","🌧️","❄️","👍","👎","👌","✌️","🤞","🤟","👊","👏","🙌","🙏","💪",
+            "👀","👄","💋","🐶","🐱","🐰","🦊","🐻","🐼","🐯","🦁","🐸","🐵","🐔","🐧","🦉",
+            "🦋","🐢","🐍","🐙","🐠","🐬","🦈","🐘","🦒","🐎","🦄","🐝","🌸","🌹","🌻","🌷",
+            "🌴","🍀","🍎","🍌","🍉","🍇","🍓","🍒","🥭","🍍","🥥","🍅","🥑","🌶️","🍞","🧀",
+            "🍳","🍔","🍟","🍕","🌮","🍜","🍛","🍣","🍦","🍰","🎂","🍫","🍿","🍩","🍪","☕",
+            "🍵","🥤","🍺","⚽","🏀","🎾","🏏","🏆","🥇","🎮","🎲","🎯","🎸","🎤","🎧","🎬",
+            "🎨","📷","📱","💻","⌚","💡","💰","💎","🔑","🎁","🎈","🎉","🚗","🏍️","✈️","🚀",
+            "🏠","🕌","🇧🇩","✅","❌","💯","🙈","😹","🫶","🤝","🫡","🥹","🫠","🥲","😇","🤠",
+            "🥸","🤯","🥴","🤮","🤧","🥱","😤","🫣"
+        };
+        ScrollView sv = new ScrollView(ctx());
+        sv.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(216)));
+        sv.setVerticalScrollBarEnabled(true);
+        GradientDrawable panel = new GradientDrawable();
+        panel.setColor(Prefs.dark(this) ? 0xFF171A21 : 0xFFFBF8F1);
+        panel.setCornerRadius(dp(16));
+        sv.setBackground(panel);
+        sv.setPadding(dp(6), dp(6), dp(6), dp(6));
+        LinearLayout col = new LinearLayout(ctx());
+        col.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < emojis.length; i += 8) {
+            LinearLayout r = row();
+            for (int j = i; j < Math.min(i + 8, emojis.length); j++) {
+                final String e = emojis[j];
+                android.graphics.Bitmap bmp = emojiBitmap(j);
+                if (bmp != null) {
+                    android.widget.ImageButton ib = new android.widget.ImageButton(ctx());
+                    ib.setImageBitmap(bmp);
+                    ib.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                    ib.setBackgroundColor(0x00000000);
+                    ib.setPadding(dp(5), dp(5), dp(5), dp(5));
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+                    lp.setMargins(dp(2), dp(2), dp(2), dp(2));
+                    ib.setLayoutParams(lp);
+                    ib.setContentDescription(e);
+                    ib.setOnClickListener(v -> { haptic(); commit(e); });
+                    r.addView(ib);
+                } else {
+                    r.addView(key(e, 1f, false, v -> commit(e)));
+                }
+            }
+            col.addView(r);
+        }
+        sv.addView(col);
+        root.addView(sv);
+    }
     private void addClipboard() {
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         List<String> items = new ArrayList<>();
@@ -270,7 +325,11 @@ public class BornixIME extends InputMethodService {
         if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip() != null) {
             for (int i = 0; i < cm.getPrimaryClip().getItemCount(); i++) {
                 CharSequence t = cm.getPrimaryClip().getItemAt(i).coerceToText(this);
-                if (t != null && t.length() > 0) items.add(t.toString());
+                if (t != null && t.length() > 0) {
+                    items.add(t.toString());
+                    // Remember copied text in history so it can be backed up.
+                    saveClip(t.toString());
+                }
             }
         }
         String history = Prefs.get(this).getString("clipHistory", "");
@@ -303,7 +362,7 @@ public class BornixIME extends InputMethodService {
         String history = Prefs.get(this).getString("clipHistory", "");
         List<String> list = new ArrayList<>();
         list.add(text);
-        if (!history.isEmpty()) for (String h : history.split("\u0001")) if (!h.equals(text) && list.size() < 10) list.add(h);
+        if (!history.isEmpty()) for (String h : history.split("\u0001")) if (!h.equals(text) && list.size() < 50) list.add(h);
         StringBuilder sb = new StringBuilder();
         for (String s : list) { if (sb.length() > 0) sb.append("\u0001"); sb.append(s); }
         Prefs.get(this).edit().putString("clipHistory", sb.toString()).apply();
