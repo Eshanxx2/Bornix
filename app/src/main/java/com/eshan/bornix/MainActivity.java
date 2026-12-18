@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
     private final LinearLayout[] themeCardViews = new LinearLayout[THEME_CARDS.length];
 
     private LinearLayout[] pages;
+    private boolean blockedShown = false;
     private Button[] navButtons;
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
@@ -101,9 +102,9 @@ public class MainActivity extends Activity {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
         header.addView(title);
-        header.addView(text("v1.1.1", 14, MUTED));
+        header.addView(text("v1.2.0", 14, MUTED));
         col.addView(header);
-        col.addView(text("Privacy-first offline keyboard · কোনো ইন্টারনেট পারমিশন নেই", 14, MUTED));
+        col.addView(text("Privacy-first keyboard · টাইপিং ফোনেই থাকে", 14, MUTED));
 
         pages = new LinearLayout[]{homePage(), keyboardPage(), morePage()};
         for (LinearLayout p : pages) col.addView(p);
@@ -133,10 +134,48 @@ public class MainActivity extends Activity {
         rootCol.addView(navWrap);
 
         setContentView(rootCol);
+        // Remote switch: if the owner disabled the app, show the blocked
+        // screen instead of the normal UI (cached state applies instantly,
+        // fresh check runs in the background).
+        if (!RemoteSwitch.isEnabledCached(this)) {
+            showBlocked(RemoteSwitch.messageCached(this));
+        }
+        RemoteSwitch.check(this, false, (enabled, message) -> {
+            if (!enabled) showBlocked(message);
+            else if (blockedShown) recreate();
+        });
         showPage(0);
         refreshLayoutCards();
         refreshThemeCards();
         refreshAccentPicker();
+    }
+
+    /** Full-screen blocked screen when the remote switch is off. */
+    private void showBlocked(String message) {
+        blockedShown = true;
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER);
+        col.setBackgroundColor(BG);
+        col.setPadding(dp(28), dp(28), dp(28), dp(28));
+        TextView title = text("⛔ Bornix বন্ধ করা হয়েছে", 24, TEXT);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        col.addView(title);
+        TextView body = text(message == null || message.isEmpty()
+                ? "এই অ্যাপটি মালিক বন্ধ করে দিয়েছেন।" : message, 16, MUTED);
+        body.setGravity(Gravity.CENTER);
+        col.addView(body);
+        Button retry = pillButton("আবার চেক করো");
+        retry.setOnClickListener(v -> {
+            retry.setText("চেক হচ্ছে…");
+            RemoteSwitch.check(this, true, (enabled, msg) -> {
+                if (enabled) recreate();
+                else showBlocked(msg);
+            });
+        });
+        col.addView(retry);
+        setContentView(col);
     }
 
     private void showPage(int idx) {
@@ -406,15 +445,15 @@ public class MainActivity extends Activity {
         langs.addView(langBtn);
         page.addView(langs);
 
-        LinearLayout about = sectionCard("About Bornix", "v1.1.1");
-        about.addView(text("Bornix বোর্নিক্স — original, privacy-first, fully offline Bangla + English + Arabic keyboard.\n"
-                + "কোনো ইন্টারনেট পারমিশন নেই — টাইপিং ফোনেই থাকে।\n\n"
+        LinearLayout about = sectionCard("About Bornix", "v1.2.0");
+        about.addView(text("Bornix বোর্নিক্স — original, privacy-first Bangla + English + Arabic keyboard.\n"
+                + "ইন্টারনেট শুধু remote switch চেক করতে ব্যবহৃত হয় — টাইপিং কখনো ফোনের বাইরে যায় না।\n\n"
                 + "ব্যবহার:\n• অভ্র ফনেটিক: ami → আমি, kemon acho → কেমন আছো\n"
                 + "• প্রভাত / জাতীয়: Shift = যুক্তাক্ষর/বড় হরফ\n"
                 + "• বর্ণক্রম: অ আ ই… সাজানো বাংলা\n"
                 + "• 📋 ক্লিপবোর্ড (লং-প্রেস = পিন), 😊 ইমোজি\n"
                 + "• Shift লং-প্রেস = Caps Lock\n\n"
-                + "Bornix v1.1.1 · Original code · Offline only", 14, MUTED));
+                + "Bornix v1.2.0 · Original code", 14, MUTED));
         page.addView(about);
         return page;
     }

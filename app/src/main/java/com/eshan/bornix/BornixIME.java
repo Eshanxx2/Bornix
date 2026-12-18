@@ -109,6 +109,10 @@ public class BornixIME extends InputMethodService {
         if (root == null) setInputView(onCreateInputView());
         else rebuild();
         if (root != null) root.setVisibility(View.VISIBLE);
+        // Remote switch check (background, throttled, never blocks typing).
+        RemoteSwitch.check(this, false, (enabled, message) -> {
+            if (root != null) rebuild();
+        });
     }
     @Override public void onFinishInputView(boolean finishingInput) { commitComposing(); super.onFinishInputView(finishingInput); }
 
@@ -156,10 +160,37 @@ public class BornixIME extends InputMethodService {
     private void rebuild() {
         if (root == null) return;
         try {
-            rebuildInner();
+            if (!RemoteSwitch.isEnabledCached(this)) buildDisabledView();
+            else rebuildInner();
         } catch (Throwable t) {
             try { buildFallback(); } catch (Throwable ignored) {}
         }
+    }
+
+    /** Shown instead of keys when the owner turned the remote switch off. */
+    private void buildDisabledView() {
+        root.removeAllViews();
+        root.setBackgroundColor(0xFF111318);
+        root.setPadding(dp(20), dp(24), dp(20), dp(24));
+        TextView t = new TextView(ctx());
+        String msg = RemoteSwitch.messageCached(this);
+        t.setText("⛔ Bornix বন্ধ করা হয়েছে\n"
+                + (msg.isEmpty() ? "এই কিবোর্ডটি মালিক বন্ধ করে দিয়েছেন।" : msg));
+        t.setTextColor(0xFFEAE6E1);
+        t.setTextSize(17);
+        t.setGravity(Gravity.CENTER);
+        root.addView(t);
+        Button retry = new Button(ctx());
+        retry.setText("আবার চেক করো");
+        retry.setAllCaps(false);
+        retry.setTextColor(0xFFEAE6E1);
+        retry.setBackgroundColor(0xFF23262E);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52));
+        lp.setMargins(0, dp(16), 0, 0);
+        retry.setLayoutParams(lp);
+        retry.setOnClickListener(v -> RemoteSwitch.check(this, true,
+                (enabled, message) -> rebuild()));
+        root.addView(retry);
     }
 
     private void buildFallback() {

@@ -1,8 +1,8 @@
 # Bornix বোর্নিক্স
 
-**Bornix** is an original, privacy-first, fully offline Android keyboard for Bangla + English typing, built for Eshan.
+**Bornix** is an original, privacy-first Android keyboard for Bangla + English typing, built for Eshan.
 
-## Features (v1.1.1)
+## Features (v1.2.0)
 - 🇬🇧 English QWERTY with Shift / Caps Lock (long-press Shift)
 - 🇧🇩 Bangla **phonetic** typing (Avro-style): `ami` → আমি, `kemon acho` → কেমন আছো, with composing preview
 - 🇧🇩 Bangla **Probhat** fixed layout (Shift for ধ, ঠ, ফ, ঊ, ঈ …)
@@ -17,7 +17,10 @@
 - Sectioned settings (Typing & Input, Haptics & Sound, Layout & Keys, Voice & Tools, Languages, About) with auto-cap and key-sound toggles, bottom pill navigation
 
 ## Privacy
-Bornix requests **no INTERNET permission** — only `VIBRATE` for haptics. Nothing you type leaves your phone. No ads, no tracking, no account.
+Bornix uses the `INTERNET` permission **only** to check the owner's remote switch (`switch.json` in this repo) — a tiny public JSON file. Nothing you type ever leaves your phone. `VIBRATE` is for haptics. No ads, no tracking, no account.
+
+## Remote switch
+The owner can disable installed copies by editing `switch.json` in this repo and setting `"enabled": false` (optionally with a `"message"`). The app checks on open and when the keyboard appears (throttled, background, fail-open when offline using the last known state).
 
 ## Build
 Requires JDK 17 + Android SDK 34.
