@@ -2,7 +2,7 @@
 
 **Bornix** is an original, privacy-first, fully offline Android keyboard for Bangla + English typing, built for Eshan.
 
-## Features (v1.0.2)
+## Features (v1.1.0)
 - 🇬🇧 English QWERTY with Shift / Caps Lock (long-press Shift)
 - 🇧🇩 Bangla **phonetic** typing (Avro-style): `ami` → আমি, `kemon acho` → কেমন আছো, with composing preview
 - 🇧🇩 Bangla **Probhat** fixed layout (Shift for ধ, ঠ, ফ, ঊ, ঈ …)
@@ -12,8 +12,9 @@
 - 😊 Emoji page — 184 glossy emojis (Noto Color Emoji artwork), scrollable, 8 per row
 - 💾 Clipboard backup export/import (JSON file outside app storage, survives uninstall)
 - Haptic feedback toggle, key popup preview
-- Dark / light theme, accent colors, adjustable keyboard height
-- Settings screen with enable/choose-keyboard steps
+- Layout cards on the home screen: English, Avro (অভ্র phonetic), Probhat, Jatiyo, Bangla alphabetical (বর্ণক্রম), Arabic — tap to make a layout active; 🌐 key or long-press space cycles layouts
+- Themes: Bornix Colorful (multi-color keys), Classic Dark, AMOLED black, Classic Light; accent colors with visible selected mark, adjustable keyboard height, optional number row
+- Sectioned settings (Typing & Input, Haptics & Sound, Layout & Keys, Voice & Tools, Languages, About) with auto-cap and key-sound toggles, bottom pill navigation
 
 ## Privacy
 Bornix requests **no INTERNET permission** — only `VIBRATE` for haptics. Nothing you type leaves your phone. No ads, no tracking, no account.
