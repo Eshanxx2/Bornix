@@ -101,7 +101,7 @@ public class MainActivity extends Activity {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
         header.addView(title);
-        header.addView(text("v1.1.0", 14, MUTED));
+        header.addView(text("v1.1.1", 14, MUTED));
         col.addView(header);
         col.addView(text("Privacy-first offline keyboard · কোনো ইন্টারনেট পারমিশন নেই", 14, MUTED));
 
@@ -406,7 +406,7 @@ public class MainActivity extends Activity {
         langs.addView(langBtn);
         page.addView(langs);
 
-        LinearLayout about = sectionCard("About Bornix", "v1.1.0");
+        LinearLayout about = sectionCard("About Bornix", "v1.1.1");
         about.addView(text("Bornix বোর্নিক্স — original, privacy-first, fully offline Bangla + English + Arabic keyboard.\n"
                 + "কোনো ইন্টারনেট পারমিশন নেই — টাইপিং ফোনেই থাকে।\n\n"
                 + "ব্যবহার:\n• অভ্র ফনেটিক: ami → আমি, kemon acho → কেমন আছো\n"
@@ -414,7 +414,7 @@ public class MainActivity extends Activity {
                 + "• বর্ণক্রম: অ আ ই… সাজানো বাংলা\n"
                 + "• 📋 ক্লিপবোর্ড (লং-প্রেস = পিন), 😊 ইমোজি\n"
                 + "• Shift লং-প্রেস = Caps Lock\n\n"
-                + "Bornix v1.1.0 · Original code · Offline only", 14, MUTED));
+                + "Bornix v1.1.1 · Original code · Offline only", 14, MUTED));
         page.addView(about);
         return page;
     }

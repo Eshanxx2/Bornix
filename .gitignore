@@ -4,3 +4,10 @@ app/build/
 local.properties
 *.iml
 .idea/
+
+# Signing secrets: never commit passwords (the .p12 itself is committed,
+# its password lives only in GitHub Actions secrets)
+keystore/.password
+keystore/bornix-release.p12
+*.jks
+keystore/*.txt

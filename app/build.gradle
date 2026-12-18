@@ -6,10 +6,30 @@ android {
         applicationId 'com.eshan.bornix'
         minSdk 24
         targetSdk 34
-        versionCode 4
-        versionName '1.1.0'
+        versionCode 5
+        versionName '1.1.1'
     }
-    buildTypes { release { minifyEnabled false } }
+    signingConfigs {
+        release {
+            // Permanent release signing: keystore is in the repo, passwords
+            // come from environment variables (GitHub Actions secrets) only.
+            storeFile file('../keystore/bornix-release.p12')
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias System.getenv('KEY_ALIAS') ?: 'bornix'
+            keyPassword System.getenv('KEY_PASSWORD') ?: System.getenv('KEYSTORE_PASSWORD')
+            storeType 'PKCS12'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Only sign when the secret is present so local debug builds
+            // and unsigned release checks still work without it.
+            if (System.getenv('KEYSTORE_PASSWORD')) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 

@@ -2,7 +2,7 @@
 
 **Bornix** is an original, privacy-first, fully offline Android keyboard for Bangla + English typing, built for Eshan.
 
-## Features (v1.1.0)
+## Features (v1.1.1)
 - 🇬🇧 English QWERTY with Shift / Caps Lock (long-press Shift)
 - 🇧🇩 Bangla **phonetic** typing (Avro-style): `ami` → আমি, `kemon acho` → কেমন আছো, with composing preview
 - 🇧🇩 Bangla **Probhat** fixed layout (Shift for ধ, ঠ, ফ, ঊ, ঈ …)
