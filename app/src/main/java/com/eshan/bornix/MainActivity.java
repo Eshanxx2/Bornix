@@ -7,7 +7,11 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.app.Notification;
 import android.provider.Settings;
+import android.service.notification.NotificationListenerService;
+import android.service.notification.StatusBarNotification;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
@@ -35,6 +39,7 @@ import java.util.List;
 public class MainActivity extends Activity {
     private static final int REQ_EXPORT_CLIP = 4101;
     private static final int REQ_IMPORT_CLIP = 4102;
+    private static final int REQ_PICK_PHOTO = 4103;
 
     private static final int BG = 0xFF050607;
     private static final int CARD = 0xFF121317;
@@ -57,16 +62,40 @@ public class MainActivity extends Activity {
     };
     private final LinearLayout[] layoutCardViews = new LinearLayout[LAYOUT_CARDS.length];
 
-    // Theme cards: id, name, bar colors
+    // Theme store cards (26): id, Bangla name, 4 bar colors. Tap sets pref "theme".
     private static final String[][] THEME_CARDS = {
-        {"colorful", "Bornix Colorful", "F2C230,2A6FDB,D93A2B,F5F1E8,1C1E24"},
-        {"dark", "Classic Dark", "23262E,2E323C,EAE6E1,C23636"},
-        {"amoled", "AMOLED", "000000,101216,EAE6E1,C23636"},
-        {"light", "Classic Light", "FFFFFF,F2EFE9,17191F,C23636"},
+        {"colorful", "রঙিন Bornix", "F2C230,2A6FDB,D93A2B,F5F1E8"},
+        {"dark", "ক্লাসিক ডার্ক", "23262E,2E323C,EAE6E1,C23636"},
+        {"amoled", "AMOLED কালো", "000000,101216,EAE6E1,C23636"},
+        {"light", "ক্লাসিক লাইট", "FFFFFF,F2EFE9,17191F,C23636"},
+        {"neon", "নিয়ন", "0B0F1A,00F5D4,FF2E97,FEE440"},
+        {"rgb", "RGB গেমিং", "111111,FF004C,00E5FF,76FF03"},
+        {"carbon", "কার্বন", "17191C,262A30,3A3F47,E2B438"},
+        {"glass", "গ্লাস", "2B3A4A,5B7A99,DCE9F5,FFFFFF"},
+        {"sunset", "সূর্যাস্ত", "2D1B4E,FF6B35,F7C548,FF2E63"},
+        {"ocean", "সাগর", "062A3A,0E7C86,35C4B5,EAF6F6"},
+        {"forest", "বন", "10231A,1E5B3A,7FB069,F2E8CF"},
+        {"rose", "গোলাপ", "2B1220,8E2A4E,F2A7BB,FFF0F3"},
+        {"royal", "রাজকীয়", "1B1440,3B2E8F,E2B438,F5F1E8"},
+        {"gold", "সোনালি", "1A1408,8A6414,E2B438,FFF3D6"},
+        {"lava", "লাভা", "180806,8F1D0B,FF6B1A,FFD23F"},
+        {"aqua", "আকুয়া", "04252B,0E7C86,2EE6D6,E6FFFB"},
+        {"violet", "বেগুনি", "1E1033,5B2EE5,9B5DE5,F1E9FF"},
+        {"mint", "মিন্ট", "0E2A22,2FA37C,A8E6CF,F4FFF9"},
+        {"peach", "পিচ", "331E18,C96F4A,FFB59E,FFF1E6"},
+        {"mono", "মনো", "111111,3A3A3A,9A9A9A,F5F5F5"},
+        {"redblack", "লাল-কালো", "0D0D0D,3A0D12,C23636,FF6B6B"},
+        {"bluepink", "নীল-গোলাপি", "101A3A,2A6FDB,FF7BAC,FFE3EE"},
+        {"emerald", "পান্না", "06231C,0B6B4F,19C37D,D9FBEA"},
+        {"sand", "বালি", "2E2417,8A6D3B,D9C29A,FBF3E2"},
+        {"midnight", "মধ্যরাত", "070B1E,14204A,3556C9,BFD0FF"},
+        {"candy", "ক্যান্ডি", "2A1030,FF5DA2,FFC2E2,FFF5FA"},
     };
     private final LinearLayout[] themeCardViews = new LinearLayout[THEME_CARDS.length];
 
     private LinearLayout[] pages;
+    private TextView photoStatus;
+    private TextView unsendListView;
     private boolean blockedShown = false;
     private Button[] navButtons;
 
@@ -102,7 +131,7 @@ public class MainActivity extends Activity {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
         header.addView(title);
-        header.addView(text("v1.2.0", 14, MUTED));
+        header.addView(text("v1.3.0", 14, MUTED));
         col.addView(header);
         col.addView(text("Privacy-first keyboard · টাইপিং ফোনেই থাকে", 14, MUTED));
 
@@ -340,6 +369,50 @@ public class MainActivity extends Activity {
         });
         heightCard.addView(seek);
         page.addView(heightCard);
+
+        // Custom photo theme
+        LinearLayout photoCard = sectionCard("🖼  নিজের ছবির থিম", "ছবিটাই কিবোর্ডের ব্যাকগ্রাউন্ড হবে");
+        photoStatus = text(photoStatusText(), 14, MUTED);
+        photoCard.addView(photoStatus);
+        Button pickPhoto = pillButton("ছবি বেছে নাও (Pick photo)");
+        pickPhoto.setOnClickListener(v -> {
+            try {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("image/*");
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                startActivityForResult(i, REQ_PICK_PHOTO);
+            } catch (Exception e) {
+                Toast.makeText(this, "ছবি বাছা যাচ্ছে না", Toast.LENGTH_SHORT).show();
+            }
+        });
+        photoCard.addView(pickPhoto);
+        photoCard.addView(sliderRow("ছবি অন্ধকার (Dim)", "photoDim", 0.2f, 0.85f, 0.55f));
+        Button removePhoto = pillButton("ছবি সরিয়ে ফেলো (Remove photo)");
+        removePhoto.setOnClickListener(v -> {
+            String old = Prefs.get(this).getString("photoThemeUri", "");
+            Prefs.get(this).edit().remove("photoThemeUri").apply();
+            if (old != null && !old.isEmpty()) {
+                try {
+                    getContentResolver().releasePersistableUriPermission(Uri.parse(old),
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Exception ignored) {}
+            }
+            if (photoStatus != null) photoStatus.setText(photoStatusText());
+            Toast.makeText(this, "ছবির থিম সরানো হয়েছে", Toast.LENGTH_SHORT).show();
+        });
+        photoCard.addView(removePhoto);
+        page.addView(photoCard);
+
+        // Effects & layout fit
+        LinearLayout fxCard = sectionCard("❄  এফেক্ট ও ফিট", "তুষারপাত, এক হাত, লেখার আকার");
+        fxCard.addView(toggle("তুষারপাত (Snowfall)", "snowfall", false));
+        fxCard.addView(text("এক হাতের মোড (One-hand)", 15, TEXT));
+        fxCard.addView(stringChoice("oneHand", "off",
+                new String[]{"off", "left", "right"}, new String[]{"বন্ধ", "বাম", "ডান"}));
+        fxCard.addView(sliderRow("লেখার আকার (Font size)", "fontScale", 0.8f, 1.4f, 1.0f));
+        page.addView(fxCard);
         return page;
     }
 
@@ -406,11 +479,16 @@ public class MainActivity extends Activity {
         LinearLayout typing = sectionCard("✎  TYPING & INPUT", "টাইপিং সেটিংস");
         typing.addView(toggle("অটো-ক্যাপ (Auto-cap)", "autoCap", false));
         typing.addView(toggle("কী পপআপ প্রিভিউ", "popup", true));
+        typing.addView(toggle("ডাবল স্পেস = দাঁড়ি (।)", "doubleSpaceDari", true));
         page.addView(typing);
 
         LinearLayout haptics = sectionCard("♪  HAPTICS & SOUND", "ভাইব্রেশন ও শব্দ");
         haptics.addView(toggle("হ্যাপটিক ভাইব্রেশন", "haptics", true));
         haptics.addView(toggle("কী শব্দ (Key sound)", "keySound", false));
+        haptics.addView(text("কী শব্দের ধরন (৪ ধরন)", 15, TEXT));
+        haptics.addView(intChoice("soundType", 0,
+                new int[]{0, 1, 2, 3}, new String[]{"টোকা", "ক্লিক", "পপ", "ঘণ্টা"}));
+        haptics.addView(sliderRow("শব্দের আওয়াজ (Volume)", "soundVolume", 0f, 1f, 0.7f));
         page.addView(haptics);
 
         LinearLayout layoutKeys = sectionCard("⌨  LAYOUT & KEYS", "লেআউট ও কী");
@@ -439,21 +517,115 @@ public class MainActivity extends Activity {
         tools.addView(importBtn);
         page.addView(tools);
 
+        // Quick messages
+        LinearLayout quick = sectionCard("⚡  কুইক মেসেজ", "প্রতি লাইনে একটা করে মেসেজ লেখো");
+        EditText quickEdit = editBox("যেমন:\nআসসালামু আলাইকুম\nকেমন আছো?\nধন্যবাদ", 4);
+        quickEdit.setText(Prefs.get(this).getString("quickMessages", ""));
+        quick.addView(quickEdit);
+        Button quickSave = pillButton("কুইক মেসেজ সেভ করো");
+        quickSave.setOnClickListener(v -> {
+            Prefs.get(this).edit().putString("quickMessages",
+                    quickEdit.getText().toString().trim()).apply();
+            Toast.makeText(this, "কুইক মেসেজ সেভ হয়েছে ✅", Toast.LENGTH_SHORT).show();
+        });
+        quick.addView(quickSave);
+        page.addView(quick);
+
+        // Creative tools
+        LinearLayout creative = sectionCard("🎨  স্টিকার ও আঁকা", "স্টিকার বানাও, হাতে লিখে/এঁকে পাঠাও");
+        Button stickerBtn = pillButton("স্টিকার বানাও (Sticker maker)");
+        stickerBtn.setOnClickListener(v -> {
+            try { startActivity(new Intent(this, StickerActivity.class)); }
+            catch (Exception e) { Toast.makeText(this, "খোলা যাচ্ছে না", Toast.LENGTH_SHORT).show(); }
+        });
+        creative.addView(stickerBtn);
+        Button drawBtn = pillButton("হাতে লেখো / আঁকো (Draw)");
+        drawBtn.setOnClickListener(v -> {
+            try { startActivity(new Intent(this, DrawActivity.class)); }
+            catch (Exception e) { Toast.makeText(this, "খোলা যাচ্ছে না", Toast.LENGTH_SHORT).show(); }
+        });
+        creative.addView(drawBtn);
+        page.addView(creative);
+
+        // AI settings (user's own Gemini key, stored only on this phone)
+        LinearLayout ai = sectionCard("🤖  AI সেটিংস", "নিজের Gemini API key দিয়ে AI রিপ্লাই");
+        EditText keyEdit = editBox("Gemini API key এখানে বসাও", 1);
+        keyEdit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        keyEdit.setText(Prefs.get(this).getString("geminiKey", ""));
+        ai.addView(keyEdit);
+        Button keySave = pillButton("Key সেভ করো");
+        keySave.setOnClickListener(v -> {
+            Prefs.get(this).edit().putString("geminiKey",
+                    keyEdit.getText().toString().trim()).apply();
+            Toast.makeText(this, "Key সেভ হয়েছে ✅", Toast.LENGTH_SHORT).show();
+        });
+        ai.addView(keySave);
+        Button keyClear = pillButton("Key মুছে ফেলো");
+        keyClear.setOnClickListener(v -> {
+            Prefs.get(this).edit().remove("geminiKey").apply();
+            keyEdit.setText("");
+            Toast.makeText(this, "Key মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show();
+        });
+        ai.addView(keyClear);
+        ai.addView(text("key ছাড়া AI চলবে না। key শুধু এই ফোনেই থাকে (SharedPreferences) — "
+                + "Bornix-এর কোনো সার্ভারে যায় না। AI ব্যবহার করলে তোমার লেখা সরাসরি Google-এ যাবে, "
+                + "তাই নিজে চাপ দিলেই শুধু পাঠানো হয়।", 13, MUTED));
+        page.addView(ai);
+
+        // Unsend / deleted-message recovery (default OFF, opt-in)
+        LinearLayout unsend = sectionCard("🕵  মুছে ফেলা মেসেজ ফেরত", "ডিফল্ট বন্ধ — নিজে চালু করতে হবে");
+        unsend.addView(toggle("Unsend recovery চালু করো", "unsendRecovery", false));
+        unsend.addView(text("এটা কাজ করতে Notification access লাগবে। চালু করলে Bornix শুধু "
+                + "\"মেসেজ মুছে ফেলা হয়েছে\" ধরনের নোটিফিকেশনগুলো ফোনেই সেভ করে রাখবে (সর্বোচ্চ ১০০টা), "
+                + "কোথাও পাঠাবে না। নোটিফিকেশনে আসল লেখা না থাকলে সেটা ফেরত পাওয়া যাবে না — "
+                + "যা নোটিফিকেশনে আসে, শুধু তাই সেভ হয়।", 13, MUTED));
+        Button notifBtn = pillButton("Notification access সেটিংস খোলো");
+        notifBtn.setOnClickListener(v -> {
+            try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
+            catch (Exception e) { Toast.makeText(this, "সেটিংস খোলা যাচ্ছে না", Toast.LENGTH_SHORT).show(); }
+        });
+        unsend.addView(notifBtn);
+        unsendListView = text(unsendListText(), 13, MUTED);
+        unsend.addView(unsendListView);
+        Button unsendClear = pillButton("সেভ করা তালিকা মুছে ফেলো");
+        unsendClear.setOnClickListener(v -> {
+            Prefs.get(this).edit().remove("unsendList").apply();
+            if (unsendListView != null) unsendListView.setText(unsendListText());
+            Toast.makeText(this, "তালিকা মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show();
+        });
+        unsend.addView(unsendClear);
+        page.addView(unsend);
+
         LinearLayout langs = sectionCard("🌐  LANGUAGES", "লেআউট বেছে নাও হোম পেজ থেকে");
         Button langBtn = pillButton("ইনপুট মেথড সেটিংস খোলো");
         langBtn.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
         langs.addView(langBtn);
         page.addView(langs);
 
-        LinearLayout about = sectionCard("About Bornix", "v1.2.0");
-        about.addView(text("Bornix বোর্নিক্স — original, privacy-first Bangla + English + Arabic keyboard.\n"
-                + "ইন্টারনেট শুধু remote switch চেক করতে ব্যবহৃত হয় — টাইপিং কখনো ফোনের বাইরে যায় না।\n\n"
+        LinearLayout about = sectionCard("About Bornix", "v1.3.0");
+        about.addView(text("Bornix বোর্নিক্স — original, privacy-first Bangla + English + Arabic keyboard.\n\n"
+                + "v1.3.0-এ নতুন:\n"
+                + "• ইমোজি রিমিক্স + স্কিন টোন\n"
+                + "• ২৬টা থিম + নিজের ছবির থিম\n"
+                + "• তুষারপাত (snowfall) এফেক্ট\n"
+                + "• এক হাতের মোড (বাম/ডান)\n"
+                + "• ক্যালকুলেটর\n"
+                + "• সার্চ\n"
+                + "• রিপিটার\n"
+                + "• কুইক মেসেজ\n"
+                + "• নিজের Gemini key দিয়ে AI রিপ্লাই\n"
+                + "• স্টিকার মেকার (PNG + GIF)\n"
+                + "• ভয়েস ইনপুট\n"
+                + "• ডাবল স্পেস = দাঁড়ি (।)\n"
+                + "• মুছে ফেলা মেসেজ ফেরত (নিজে চালু করলে)\n\n"
+                + "প্রাইভেসি: ইন্টারনেট শুধু remote switch চেক আর তুমি নিজে চালালে "
+                + "সার্চ / AI / ভয়েসের জন্য ব্যবহৃত হয়। টাইপিং কখনো ফোনের বাইরে পাঠানো হয় না।\n\n"
                 + "ব্যবহার:\n• অভ্র ফনেটিক: ami → আমি, kemon acho → কেমন আছো\n"
                 + "• প্রভাত / জাতীয়: Shift = যুক্তাক্ষর/বড় হরফ\n"
                 + "• বর্ণক্রম: অ আ ই… সাজানো বাংলা\n"
                 + "• 📋 ক্লিপবোর্ড (লং-প্রেস = পিন), 😊 ইমোজি\n"
                 + "• Shift লং-প্রেস = Caps Lock\n\n"
-                + "Bornix v1.2.0 · Original code", 14, MUTED));
+                + "Bornix v1.3.0 · Original code", 14, MUTED));
         page.addView(about);
         return page;
     }
@@ -522,11 +694,202 @@ public class MainActivity extends Activity {
         return s;
     }
 
+    private EditText editBox(String hint, int minLines) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setTextSize(16);
+        e.setTextColor(TEXT);
+        e.setHintTextColor(MUTED);
+        e.setMinLines(minLines);
+        e.setGravity(Gravity.TOP);
+        e.setPadding(dp(14), dp(12), dp(14), dp(12));
+        e.setBackground(rounded(CARD2, 18, 0xFF262A33, 1));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, dp(6), 0, dp(6));
+        e.setLayoutParams(lp);
+        return e;
+    }
+
+    private String photoStatusText() {
+        String uri = Prefs.get(this).getString("photoThemeUri", "");
+        return (uri == null || uri.isEmpty())
+                ? "এখনো ছবি বাছা হয়নি — ছবি বাছলে সেটাই কিবোর্ডের ব্যাকগ্রাউন্ড হবে।"
+                : "ছবির থিম চালু আছে ✅ কিবোর্ড খুললেই ছবিটা ব্যাকগ্রাউন্ডে দেখা যাবে।";
+    }
+
+    private String unsendListText() {
+        String raw = Prefs.get(this).getString("unsendList", "");
+        if (raw == null || raw.isEmpty()) return "এখনো কিছু সেভ হয়নি।";
+        StringBuilder sb = new StringBuilder("সেভ করা নোটিফিকেশন:\n");
+        for (String item : raw.split("\u0001")) if (!item.isEmpty()) sb.append("• ").append(item).append("\n");
+        return sb.toString().trim();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (photoStatus != null) photoStatus.setText(photoStatusText());
+        if (unsendListView != null) unsendListView.setText(unsendListText());
+    }
+
+    /** Row of mutually-exclusive string choices stored in a pref. */
+    private LinearLayout stringChoice(String pref, String def, String[] values, String[] labels) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        Button[] btns = new Button[values.length];
+        Runnable[] refresh = new Runnable[1];
+        refresh[0] = () -> {
+            String cur = Prefs.get(this).getString(pref, def);
+            for (int i = 0; i < values.length; i++) {
+                boolean sel = values[i].equals(cur);
+                btns[i].setBackground(rounded(sel ? Prefs.accent(this) : CARD2, 16,
+                        sel ? 0xFFFFFFFF : 0xFF262A33, sel ? 2 : 1));
+                btns[i].setTextColor(sel ? 0xFF17191F : TEXT);
+                btns[i].setText((sel ? "✓ " : "") + labels[i]);
+            }
+        };
+        for (int i = 0; i < values.length; i++) {
+            final int idx = i;
+            Button b = new Button(this);
+            b.setAllCaps(false);
+            b.setTextSize(15);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            lp.setMargins(dp(4), dp(4), dp(4), dp(4));
+            b.setLayoutParams(lp);
+            b.setOnClickListener(v -> {
+                Prefs.get(this).edit().putString(pref, values[idx]).apply();
+                refresh[0].run();
+            });
+            btns[i] = b;
+            row.addView(b);
+        }
+        refresh[0].run();
+        return row;
+    }
+
+    /** Row of mutually-exclusive int choices stored in a pref. */
+    private LinearLayout intChoice(String pref, int def, int[] values, String[] labels) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        Button[] btns = new Button[values.length];
+        Runnable[] refresh = new Runnable[1];
+        refresh[0] = () -> {
+            int cur = Prefs.get(this).getInt(pref, def);
+            for (int i = 0; i < values.length; i++) {
+                boolean sel = values[i] == cur;
+                btns[i].setBackground(rounded(sel ? Prefs.accent(this) : CARD2, 16,
+                        sel ? 0xFFFFFFFF : 0xFF262A33, sel ? 2 : 1));
+                btns[i].setTextColor(sel ? 0xFF17191F : TEXT);
+                btns[i].setText((sel ? "✓ " : "") + labels[i]);
+            }
+        };
+        for (int i = 0; i < values.length; i++) {
+            final int idx = i;
+            Button b = new Button(this);
+            b.setAllCaps(false);
+            b.setTextSize(15);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            lp.setMargins(dp(4), dp(4), dp(4), dp(4));
+            b.setLayoutParams(lp);
+            b.setOnClickListener(v -> {
+                Prefs.get(this).edit().putInt(pref, values[idx]).apply();
+                refresh[0].run();
+            });
+            btns[i] = b;
+            row.addView(b);
+        }
+        refresh[0].run();
+        return row;
+    }
+
+    /** Label + slider storing a float pref between min and max. */
+    private LinearLayout sliderRow(String label, String pref, float min, float max, float def) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        TextView lab = text(label, 15, TEXT);
+        box.addView(lab);
+        SeekBar seek = new SeekBar(this);
+        seek.setMax(100);
+        float cur = Prefs.get(this).getFloat(pref, def);
+        seek.setProgress(Math.round((cur - min) / (max - min) * 100f));
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar s2, int p2, boolean fromUser) {
+                if (fromUser) Prefs.get(MainActivity.this).edit()
+                        .putFloat(pref, min + (max - min) * p2 / 100f).apply();
+            }
+            public void onStartTrackingTouch(SeekBar s2) {}
+            public void onStopTrackingTouch(SeekBar s2) {}
+        });
+        box.addView(seek);
+        return box;
+    }
+
+    /**
+     * Opt-in unsend recovery: only runs if the user granted notification
+     * access AND turned "unsendRecovery" on (default off). Stores matching
+     * deleted-message notifications locally, newest first, max 100.
+     * Nothing is uploaded anywhere.
+     */
+    public static class UnsendListenerService extends NotificationListenerService {
+        private static final String[] KEYWORDS = {
+            "deleted", "unsent", "removed a message", "message was deleted",
+            "মুছে ফেল", "ডিলিট", "সরিয়ে ফেল"
+        };
+        @Override public void onNotificationPosted(StatusBarNotification sbn) {
+            try {
+                if (sbn == null || sbn.getNotification() == null) return;
+                android.content.SharedPreferences prefs = Prefs.get(this);
+                if (!prefs.getBoolean("unsendRecovery", false)) return;
+                Bundle ex = sbn.getNotification().extras;
+                if (ex == null) return;
+                CharSequence title = ex.getCharSequence(Notification.EXTRA_TITLE);
+                CharSequence body = ex.getCharSequence(Notification.EXTRA_BIG_TEXT);
+                if (body == null) body = ex.getCharSequence(Notification.EXTRA_TEXT);
+                String combined = ((title == null ? "" : title.toString()) + " "
+                        + (body == null ? "" : body.toString())).trim();
+                if (combined.isEmpty()) return;
+                String lower = combined.toLowerCase(java.util.Locale.ROOT);
+                boolean match = false;
+                for (String k : KEYWORDS) if (lower.contains(k)) { match = true; break; }
+                if (!match) return;
+                String entry = new java.text.SimpleDateFormat("dd MMM, hh:mm a",
+                        java.util.Locale.US).format(new java.util.Date())
+                        + " | " + sbn.getPackageName() + " | "
+                        + combined.replace("\u0001", " ").replace("\n", " ");
+                java.util.List<String> items = new ArrayList<>();
+                items.add(entry);
+                String existing = prefs.getString("unsendList", "");
+                if (existing != null && !existing.isEmpty()) {
+                    for (String it : existing.split("\u0001")) {
+                        if (!it.isEmpty() && items.size() < 100) items.add(it);
+                    }
+                }
+                StringBuilder joined = new StringBuilder();
+                for (String it : items) {
+                    if (joined.length() > 0) joined.append('\u0001');
+                    joined.append(it);
+                }
+                prefs.edit().putString("unsendList", joined.toString()).apply();
+            } catch (Exception ignored) {
+                // Never crash the listener over a malformed notification.
+            }
+        }
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
-        if (requestCode == REQ_EXPORT_CLIP) exportClipboard(uri);
+        if (requestCode == REQ_PICK_PHOTO) {
+            try {
+                getContentResolver().takePersistableUriPermission(uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Exception ignored) {}
+            Prefs.get(this).edit().putString("photoThemeUri", uri.toString()).apply();
+            if (photoStatus != null) photoStatus.setText(photoStatusText());
+            Toast.makeText(this, "ছবির থিম সেট হয়েছে 🖼 কিবোর্ড খুললেই দেখা যাবে",
+                    Toast.LENGTH_LONG).show();
+        }
+        else if (requestCode == REQ_EXPORT_CLIP) exportClipboard(uri);
         else if (requestCode == REQ_IMPORT_CLIP) importClipboard(uri);
     }
 
